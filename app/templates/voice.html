@@ -1,0 +1,1039 @@
+<!-- 
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kreo Voice Assistant</title>
+    <style>
+      :root {
+      --background: url("{{ url_for('static', filename='bg.png') }}");
+        --primary-color: #3b82f6;
+        --secondary-color: #f59e0b;
+        --tertiary-color: #10b981;
+        --background-start: #0c0c0c;
+        --background-end: #1a1a2e;
+        --header-background: rgba(26, 26, 46, 0.8);
+        --mic-background-base: #1e293b;
+        --mic-background-end: #0f172a;
+        --text-color: #ffffff;
+        --light-text-color: #e2e8f0;
+        --border-color: #2d2d2d;
+        --card-background: rgba(30, 41, 59, 0.5);
+        --error-background: rgba(239, 68, 68, 0.1);
+        --error-border: rgba(239, 68, 68, 0.3);
+        --error-text: #ef4444;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          sans-serif;
+        background: linear-gradient(
+          135deg,
+          var(--background-start) 0%,
+          var(--background-end) 100%
+        );
+        color: var(--text-color);
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 16px 24px;
+        border-bottom: 1px solid var(--border-color);
+        background: var(--header-background);
+        backdrop-filter: blur(10px);
+      }
+
+      .logo h1 {
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--text-color);
+      }
+
+      .back-btn {
+        background: #374151;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 20px;
+        color: white;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.3s ease;
+      }
+
+      .back-btn:hover {
+        background: #4b5563;
+        transform: translateY(-2px);
+      }
+
+      .voice-container {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 40px 20px;
+      }
+
+      .status-text {
+        font-size: clamp(24px, 4vw, 32px);
+        font-weight: 300;
+        margin-bottom: 40px;
+        text-align: center;
+        opacity: 0.9;
+        transition: all 0.5s ease;
+      }
+
+      .status-text.listening {
+        color: var(--tertiary-color);
+        animation: pulse 1.5s infinite;
+      }
+
+      .status-text.processing {
+        color: var(--secondary-color);
+      }
+
+      .status-text.speaking {
+        color: var(--primary-color);
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 0.7;
+        }
+        50% {
+          opacity: 1;
+        }
+      }
+
+      .mic-container {
+        position: relative;
+        width: 200px;
+        height: 200px;
+        cursor: pointer;
+        transition: transform 0.3s ease;
+      }
+
+      .mic-container:hover {
+        transform: scale(1.05);
+      }
+
+      .mic-button {
+        width: 200px;
+        height: 200px;
+        border-radius: 50%;
+        border: none;
+        background: linear-gradient(145deg, var(--mic-background-base), var(--mic-background-end));
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3),
+          inset 0 2px 10px rgba(255, 255, 255, 0.1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .mic-button.active {
+        background: linear-gradient(145deg, #065f46, #064e3b);
+        box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.5), 0 0 0 10px rgba(16, 185, 129, 0.3),
+          inset 0 2px 10px rgba(16, 185, 129, 0.2);
+        animation: activePulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+      }
+
+      @keyframes activePulse {
+        0% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.05); opacity: 0.8; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+
+      .mic-icon {
+        width: 60px;
+        height: 60px;
+        fill: #64748b;
+        transition: all 0.3s ease;
+        z-index: 2;
+      }
+
+      .mic-button.active .mic-icon {
+        fill: var(--tertiary-color);
+        animation: micBounce 1s infinite;
+      }
+
+      @keyframes micBounce {
+        0%,
+        100% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(1.1);
+        }
+      }
+
+      .voice-transcript {
+        margin-top: 40px;
+        padding: 20px;
+        background: var(--card-background);
+        border-radius: 20px;
+        border: 1px solid rgba(100, 116, 139, 0.2);
+        max-width: 600px;
+        min-height: 60px;
+        backdrop-filter: blur(10px);
+        transition: all 0.3s ease;
+        overflow-y: auto;
+        max-height: 300px; /* Adjust this value as needed */
+      }
+
+      .transcript-text {
+        font-size: 18px;
+        line-height: 1.6;
+        color: var(--light-text-color);
+        text-align: center;
+        opacity: 0.8;
+      }
+
+      .response-text {
+        font-size: 16px;
+        line-height: 1.6;
+        color: var(--tertiary-color);
+        text-align: center;
+        margin-top: 15px;
+        padding-top: 15px;
+        border-top: 1px solid rgba(100, 116, 139, 0.2);
+      }
+
+      .error-message {
+        color: var(--error-text);
+        text-align: center;
+        margin-top: 20px;
+        padding: 15px;
+        background: var(--error-background);
+        border-radius: 10px;
+        border: 1px solid var(--error-border);
+      }
+
+      .controls {
+        display: flex;
+        gap: 20px;
+        margin-top: 30px;
+      }
+
+      .control-btn {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 25px;
+        background: rgba(100, 116, 139, 0.2);
+        color: var(--light-text-color);
+        cursor: pointer;
+        transition: all 0.3s ease;
+        font-size: 14px;
+      }
+
+      .control-btn:hover {
+        background: rgba(100, 116, 139, 0.4);
+        transform: translateY(-2px);
+      }
+
+      .control-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        transform: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <div class="logo">
+        <h1>Kreo Voice</h1>
+      </div>
+      <button class="back-btn" onclick="goBack()">← to Chat</button>
+    </header>
+
+    <div class="voice-container">
+      <div class="status-text" id="statusText">
+        Click the microphone to start
+      </div>
+
+      <div class="mic-container">
+        <button class="mic-button" id="micButton">
+          <svg class="mic-icon" viewBox="0 0 24 24">
+            <path
+              d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"
+            />
+          </svg>
+        </button>
+      </div>
+
+      <div class="voice-transcript">
+        <div class="transcript-text" id="transcriptText"></div>
+        <div
+          class="response-text"
+          id="responseText"
+          style="display: none"
+        ></div>
+      </div>
+
+      <div class="controls">
+        <button class="control-btn" id="stopBtn" disabled>Stop</button>
+      </div>
+
+      <div class="error-message" id="errorMessage" style="display: none"></div>
+    </div>
+
+   <script>
+  let recognition;
+  let isListening = false;
+  let speechSynthesis = window.speechSynthesis;
+
+  const micButton = document.getElementById("micButton");
+  const statusText = document.getElementById("statusText");
+  const transcriptText = document.getElementById("transcriptText");
+  const responseText = document.getElementById("responseText");
+  const errorMessage = document.getElementById("errorMessage");
+  const stopBtn = document.getElementById("stopBtn");
+
+  // Initialize Speech Recognition
+  function initSpeechRecognition() {
+    if (
+      "webkitSpeechRecognition" in window ||
+      "SpeechRecognition" in window
+    ) {
+      const SpeechRecognition =
+        window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SpeechRecognition();
+
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.lang = "en-US";
+
+      recognition.onstart = function () {
+        isListening = true;
+        updateStatus("listening", "Listening...");
+        micButton.classList.add("active");
+        stopBtn.disabled = false;
+        hideError();
+      };
+
+      recognition.onresult = function (event) {
+        let finalTranscript = "";
+        let interimTranscript = "";
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += transcript;
+          } else {
+            interimTranscript += transcript;
+          }
+        }
+
+        transcriptText.textContent = finalTranscript || interimTranscript;
+
+        if (finalTranscript) {
+          processVoiceInput(finalTranscript);
+        }
+      };
+
+      recognition.onerror = function (event) {
+        console.error("Speech recognition error:", event.error);
+        let errorMsg = "Error occurred in recognition: " + event.error;
+
+        if (event.error === "not-allowed") {
+          errorMsg =
+            "Microphone access denied. Please allow microphone access and try again.";
+        } else if (event.error === "no-speech") {
+          errorMsg = "No speech was detected. Please try again.";
+        } else if (event.error === "network") {
+          errorMsg =
+            "Network error occurred. Please check your connection.";
+        }
+
+        showError(errorMsg);
+        stopListening();
+      };
+
+      recognition.onend = function () {
+        stopListening();
+      };
+    } else {
+      showError(
+        "Speech recognition not supported in this browser. Please use Chrome or Edge."
+      );
+    }
+  }
+
+  function startListening() {
+    if (recognition && !isListening) {
+      try {
+        transcriptText.textContent = "";
+        responseText.style.display = "none";
+        recognition.start();
+      } catch (error) {
+        showError("Failed to start speech recognition. Please try again.");
+      }
+    }
+  }
+
+  function stopListening() {
+    isListening = false;
+    micButton.classList.remove("active");
+    stopBtn.disabled = true;
+
+    if (recognition) {
+      recognition.stop();
+    }
+
+    updateStatus("idle", "Click the microphone to start");
+  }
+
+  async function processVoiceInput(transcript) {
+    updateStatus("processing", "Processing...");
+
+    try {
+      // 1. Send the text transcript to the backend for LLM response
+      const queryRes = await fetch("/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: transcript })
+      });
+      const queryData = await queryRes.json();
+      const llmResponse = queryData.response;
+
+      responseText.textContent = llmResponse;
+      responseText.style.display = "block";
+      updateStatus("speaking", "Speaking...");
+
+      // 2. Send the LLM response to the backend for TTS audio
+      const ttsRes = await fetch("/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: llmResponse })
+      });
+
+      if (!ttsRes.ok) throw new Error("TTS failed.");
+
+      const audioBlob = await ttsRes.blob();
+      const audioUrl = URL.createObjectURL(audioBlob);
+
+      // Play the TTS audio
+      const audio = new Audio(audioUrl);
+      audio.play();
+
+      audio.onended = () => {
+        updateStatus("idle", "Click the microphone to start");
+        URL.revokeObjectURL(audioUrl); // Clean up the URL
+      };
+    } catch (error) {
+      console.error("Error in voice processing:", error);
+      showError("An error occurred. Please try again.");
+      updateStatus("idle", "Click the microphone to start");
+    }
+  }
+
+  function updateStatus(state, text) {
+    statusText.textContent = text;
+    statusText.className = "status-text " + state;
+  }
+
+  function showError(message) {
+    errorMessage.textContent = message;
+    errorMessage.style.display = "block";
+  }
+
+  function hideError() {
+    errorMessage.style.display = "none";
+  }
+
+  function goBack() {
+    window.location.href = "/";
+  }
+
+  micButton.addEventListener("click", function () {
+    if (isListening) {
+      stopListening();
+    } else {
+      startListening();
+    }
+  });
+
+  stopBtn.addEventListener("click", stopListening);
+
+  window.addEventListener("load", function () {
+    initSpeechRecognition();
+    updateStatus("idle", "Click the microphone to start");
+  });
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden && isListening) {
+      stopListening();
+    }
+  });
+</script>
+  </body>
+</html> -->
+
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kreo Voice Assistant</title>
+<style>
+:root {
+  --primary-color: #7c3aed; /* neon purple */
+  --accent-color: #22d3ee;  /* cyan */
+  --tertiary-color: #10b981; /* greenish */
+  --background-start: #0f172a;
+  --background-end: #1e293b;
+  --header-background: rgba(15,23,42,0.95);
+  --mic-bg-base: #1e293b;
+  --mic-bg-end: #0f172a;
+  --text-main: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --card-bg: rgba(30,41,59,0.85);
+  --error-bg: rgba(239,68,68,0.1);
+  --error-border: rgba(239,68,68,0.3);
+  --error-text: #ef4444;
+  --shadow-color: rgba(0,0,0,0.5);
+  --glow-primary: #a855f7;
+  --glow-accent: #06b6d4;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: linear-gradient(135deg, var(--background-start), var(--background-end));
+  color: var(--text-main);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+}
+
+/* Header */
+.header {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  background: var(--header-background);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid #334155;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  border-radius: 0 0 20px 20px;
+}
+.logo h1 { font-size: 22px; font-weight:700; color: var(--primary-color); }
+.back-btn {
+  background: #334155; border:none; padding:8px 16px; border-radius:20px;
+  color:white; font-weight:500; cursor:pointer; transition: all 0.3s ease;
+}
+.back-btn:hover { background:#475569; transform: translateY(-2px); }
+
+/* Voice Container */
+.voice-container {
+  flex:1;
+  width:100%;
+  max-width:720px;
+  margin-top:100px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+}
+
+/* Status Text */
+.status-text {
+  font-size: clamp(24px, 4vw, 32px);
+  font-weight:300;
+  margin-bottom:40px;
+  text-align:center;
+  opacity:0.9;
+  transition: all 0.5s ease, text-shadow 0.5s ease;
+}
+.status-text.listening { color: var(--tertiary-color); animation: pulse 1.5s infinite; text-shadow:0 0 12px var(--tertiary-color);}
+.status-text.processing { color: var(--accent-color); text-shadow:0 0 12px var(--accent-color);}
+.status-text.speaking { color: var(--primary-color); text-shadow:0 0 12px var(--glow-primary);}
+@keyframes pulse {0%,100%{opacity:0.7;}50%{opacity:1;}}
+
+/* Mic Button */
+.mic-container { position:relative; cursor:pointer; margin-bottom:40px; }
+.mic-button {
+  width:200px; height:200px; border-radius:50%;
+  background: linear-gradient(145deg, var(--mic-bg-base), var(--mic-bg-end));
+  box-shadow: 0 20px 40px var(--shadow-color), inset 0 2px 10px rgba(255,255,255,0.1);
+  display:flex; align-items:center; justify-content:center; border:none;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  position: relative;
+  overflow:hidden;
+}
+.mic-button:hover { transform: scale(1.05); }
+.mic-button.active {
+  background: linear-gradient(145deg, #065f46, #064e3b);
+  box-shadow: 0 0 0 5px var(--tertiary-color), 0 0 0 10px rgba(16,185,129,0.3),
+    inset 0 2px 10px rgba(16,185,129,0.2);
+  animation: activePulse 2s infinite cubic-bezier(0.4,0,0.6,1);
+}
+@keyframes activePulse {0%{transform:scale(1);}50%{transform:scale(1.05);opacity:0.8;}100%{transform:scale(1);opacity:1;}}
+.mic-icon { width:60px; height:60px; fill:#64748b; transition: all 0.3s ease; z-index:2; }
+.mic-button.active .mic-icon { fill: var(--tertiary-color); animation: micBounce 1s infinite; }
+@keyframes micBounce {0%,100%{transform:scale(1);}50%{transform:scale(1.1);}}
+
+/* Transcript Card */
+.voice-transcript {
+  width:100%; max-width:600px; min-height:60px;
+  background: var(--card-bg); border-radius:20px;
+  border:1px solid rgba(100,116,139,0.2); backdrop-filter:blur(10px);
+  padding:20px; margin-top:20px; transition: all 0.3s ease; overflow-y:auto; max-height:300px;
+}
+.transcript-text { font-size:18px; line-height:1.6; color: var(--text-secondary); text-align:center; opacity:0.8; }
+.response-text { font-size:16px; line-height:1.6; color: var(--tertiary-color); text-align:center; margin-top:15px; padding-top:15px; border-top:1px solid rgba(100,116,139,0.2); }
+
+/* Error Message */
+.error-message { color:var(--error-text); text-align:center; margin-top:20px; padding:15px; background:var(--error-bg); border-radius:10px; border:1px solid var(--error-border); }
+
+/* Controls */
+.controls { display:flex; gap:20px; margin-top:30px; }
+.control-btn { padding:10px 20px; border:none; border-radius:25px; background: rgba(100,116,139,0.2); color:var(--text-secondary); cursor:pointer; transition: all 0.3s ease; font-size:14px; }
+.control-btn:hover { background: rgba(100,116,139,0.4); transform:translateY(-2px); }
+.control-btn:disabled { opacity:0.5; cursor:not-allowed; transform:none; }
+
+/* Responsive */
+@media(max-width:768px){
+  .voice-container { margin-top:80px; padding:10px; }
+  .mic-button { width:160px; height:160px; }
+  .mic-icon { width:50px; height:50px; }
+  .status-text { font-size: clamp(20px, 5vw, 28px);}
+}
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="logo"><h1>Kreo Voice</h1></div>
+  <button class="back-btn" onclick="goBack()">← to Chat</button>
+</header>
+
+<div class="voice-container">
+  <div class="status-text" id="statusText">Click the microphone to start</div>
+
+  <div class="mic-container">
+    <button class="mic-button" id="micButton">
+      <svg class="mic-icon" viewBox="0 0 24 24">
+        <path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="voice-transcript">
+    <div class="transcript-text" id="transcriptText"></div>
+    <div class="response-text" id="responseText" style="display:none"></div>
+  </div>
+
+  <div class="controls">
+    <button class="control-btn" id="stopBtn" disabled>Stop</button>
+  </div>
+
+  <div class="error-message" id="errorMessage" style="display:none"></div>
+</div>
+
+<script>
+// Your existing voice recognition and TTS logic here
+</script>
+</body>
+</html> -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kreo Voice Assistant</title>
+<style>
+:root {
+  --primary-color: #3b82f6;
+  --secondary-color: #f59e0b;
+  --tertiary-color: #10b981;
+  --background-start: #0b0c17;
+  --background-end: #1a1c2e;
+  --header-background: rgba(26, 26, 46, 0.9);
+  --mic-background-base: #1e293b;
+  --mic-background-end: #0f172a;
+  --text-color: #e5e7eb;
+  --light-text-color: #94a3b8;
+  --border-color: #2d2d2d;
+  --card-background: rgba(30,41,59,0.6);
+  --error-background: rgba(239,68,68,0.1);
+  --error-border: rgba(239,68,68,0.3);
+  --error-text: #ef4444;
+  --shadow-color: rgba(0,0,0,0.5);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: linear-gradient(135deg, var(--background-start), var(--background-end));
+  color: var(--text-color);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+/* Header */
+.header {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  background: var(--header-background);
+  border-bottom: 1px solid var(--border-color);
+  backdrop-filter: blur(10px);
+  position: fixed;
+  top: 0;
+  z-index: 1000;
+}
+.header h1 {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--primary-color);
+}
+.back-btn {
+  background: #374151;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 20px;
+  color: #fff;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+.back-btn:hover {
+  background: #4b5563;
+  transform: translateY(-2px);
+}
+
+/* Voice container */
+.voice-container {
+  flex: 1;
+  width: 100%;
+  max-width: 600px;
+  margin-top: 100px; /* space for fixed header */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+}
+
+/* Status Text */
+.status-text {
+  font-size: clamp(24px, 4vw, 32px);
+  font-weight: 300;
+  margin-bottom: 40px;
+  text-align: center;
+  opacity: 0.9;
+  transition: all 0.5s ease;
+}
+.status-text.listening { color: var(--tertiary-color); animation: pulse 1.5s infinite; }
+.status-text.processing { color: var(--secondary-color); }
+.status-text.speaking { color: var(--primary-color); }
+
+@keyframes pulse {
+  0%,100% { opacity:0.7; }
+  50% { opacity:1; }
+}
+
+/* Mic Button */
+.mic-container {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  cursor: pointer;
+  margin-bottom: 40px;
+}
+.mic-button {
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(145deg, var(--mic-background-base), var(--mic-background-end));
+  box-shadow: 0 20px 40px rgba(0,0,0,0.3), inset 0 2px 10px rgba(255,255,255,0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+.mic-button.active {
+  background: linear-gradient(145deg, #065f46, #064e3b);
+  box-shadow: 0 0 0 5px rgba(16,185,129,0.5), 0 0 0 10px rgba(16,185,129,0.3), inset 0 2px 10px rgba(16,185,129,0.2);
+  animation: activePulse 2s cubic-bezier(0.4,0,0.6,1) infinite;
+}
+@keyframes activePulse {
+  0% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.05); opacity: 0.8; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.mic-icon {
+  width: 60px;
+  height: 60px;
+  fill: #64748b;
+  transition: all 0.3s ease;
+  z-index: 2;
+}
+.mic-button.active .mic-icon {
+  fill: var(--tertiary-color);
+  animation: micBounce 1s infinite;
+}
+@keyframes micBounce {
+  0%,100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+/* Transcript Box */
+.voice-transcript {
+  width: 100%;
+  max-width: 600px;
+  padding: 20px;
+  background: var(--card-background);
+  border-radius: 20px;
+  border: 1px solid rgba(100,116,139,0.2);
+  backdrop-filter: blur(10px);
+  transition: all 0.3s ease;
+  overflow-y: auto;
+  max-height: 300px;
+  margin-bottom: 30px;
+}
+.transcript-text {
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--light-text-color);
+  text-align: center;
+  opacity: 0.8;
+}
+.response-text {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--tertiary-color);
+  text-align: center;
+  margin-top: 15px;
+  padding-top: 15px;
+  border-top: 1px solid rgba(100,116,139,0.2);
+}
+
+/* Controls */
+.controls {
+  display: flex;
+  gap: 20px;
+}
+.control-btn {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 25px;
+  background: rgba(100,116,139,0.2);
+  color: var(--light-text-color);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-size: 14px;
+}
+.control-btn:hover { background: rgba(100,116,139,0.4); transform: translateY(-2px); }
+.control-btn:disabled { opacity:0.5; cursor:not-allowed; transform:none; }
+
+/* Error */
+.error-message {
+  color: var(--error-text);
+  text-align: center;
+  margin-top: 20px;
+  padding: 15px;
+  background: var(--error-background);
+  border-radius: 10px;
+  border: 1px solid var(--error-border);
+  max-width: 600px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .voice-container { padding: 20px; }
+  .mic-container { width: 160px; height: 160px; }
+  .mic-button { width: 160px; height: 160px; }
+  .mic-icon { width: 50px; height: 50px; }
+}
+</style>
+</head>
+<body>
+<header class="header">
+  <h1>Kreo Voice</h1>
+  <button class="back-btn" onclick="goBack()">← to Chat</button>
+</header>
+
+<div class="voice-container">
+  <div class="status-text" id="statusText">Click the microphone to start</div>
+
+  <div class="mic-container">
+    <button class="mic-button" id="micButton">
+      <svg class="mic-icon" viewBox="0 0 24 24">
+        <path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="voice-transcript">
+    <div class="transcript-text" id="transcriptText"></div>
+    <div class="response-text" id="responseText" style="display: none"></div>
+  </div>
+
+  <div class="controls">
+    <button class="control-btn" id="stopBtn" disabled>Stop</button>
+  </div>
+
+  <div class="error-message" id="errorMessage" style="display: none"></div>
+</div>
+
+<script>
+/* -------------------
+   ORIGINAL LOGIC KEPT
+------------------- */
+let recognition;
+let isListening = false;
+let speechSynthesis = window.speechSynthesis;
+
+const micButton = document.getElementById("micButton");
+const statusText = document.getElementById("statusText");
+const transcriptText = document.getElementById("transcriptText");
+const responseText = document.getElementById("responseText");
+const errorMessage = document.getElementById("errorMessage");
+const stopBtn = document.getElementById("stopBtn");
+
+function initSpeechRecognition() {
+  if ("webkitSpeechRecognition" in window || "SpeechRecognition" in window) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.lang = "en-US";
+
+    recognition.onstart = function () {
+      isListening = true;
+      updateStatus("listening","Listening...");
+      micButton.classList.add("active");
+      stopBtn.disabled = false;
+      hideError();
+    };
+
+    recognition.onresult = function(event) {
+      let finalTranscript = "";
+      let interimTranscript = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) finalTranscript += transcript;
+        else interimTranscript += transcript;
+      }
+      transcriptText.textContent = finalTranscript || interimTranscript;
+      if(finalTranscript) processVoiceInput(finalTranscript);
+    };
+
+    recognition.onerror = function(event) {
+      console.error("Speech recognition error:", event.error);
+      let errorMsg = "Error occurred in recognition: " + event.error;
+      if(event.error==="not-allowed") errorMsg="Microphone access denied. Please allow microphone access and try again.";
+      else if(event.error==="no-speech") errorMsg="No speech was detected. Please try again.";
+      else if(event.error==="network") errorMsg="Network error occurred. Please check your connection.";
+      showError(errorMsg);
+      stopListening();
+    };
+
+    recognition.onend = function(){ stopListening(); };
+  } else {
+    showError("Speech recognition not supported in this browser. Please use Chrome or Edge.");
+  }
+}
+
+function startListening() {
+  if(recognition && !isListening) {
+    try {
+      transcriptText.textContent = "";
+      responseText.style.display = "none";
+      recognition.start();
+    } catch(e) { showError("Failed to start speech recognition. Please try again."); }
+  }
+}
+
+function stopListening() {
+  isListening = false;
+  micButton.classList.remove("active");
+  stopBtn.disabled = true;
+  if(recognition) recognition.stop();
+  updateStatus("idle","Click the microphone to start");
+}
+
+async function processVoiceInput(transcript) {
+  updateStatus("processing","Processing...");
+  try {
+    const queryRes = await fetch("/query",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({text:transcript})
+    });
+    const queryData = await queryRes.json();
+    const llmResponse = queryData.response;
+
+    responseText.textContent = llmResponse;
+    responseText.style.display = "block";
+    updateStatus("speaking","Speaking...");
+
+    const ttsRes = await fetch("/tts",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({text:llmResponse})
+    });
+    if(!ttsRes.ok) throw new Error("TTS failed.");
+    const audioBlob = await ttsRes.blob();
+    const audioUrl = URL.createObjectURL(audioBlob);
+    const audio = new Audio(audioUrl);
+    audio.play();
+    audio.onended=()=>{ updateStatus("idle","Click the microphone to start"); URL.revokeObjectURL(audioUrl); };
+  } catch(e){ console.error(e); showError("An error occurred. Please try again."); updateStatus("idle","Click the microphone to start"); }
+}
+
+function updateStatus(state,text){ statusText.textContent=text; statusText.className="status-text "+state; }
+function showError(msg){ errorMessage.textContent=msg; errorMessage.style.display="block"; }
+function hideError(){ errorMessage.style.display="none"; }
+function goBack(){ window.location.href="/"; }
+
+micButton.addEventListener("click",()=>{ isListening? stopListening(): startListening(); });
+stopBtn.addEventListener("click",stopListening);
+window.addEventListener("load",()=>{ initSpeechRecognition(); updateStatus("idle","Click the microphone to start"); });
+document.addEventListener("visibilitychange",()=>{ if(document.hidden && isListening) stopListening(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,628 @@
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nexora Voice Assistant</title>
+  <style>
+    :root {
+        
+      --background-image: url('{{ url_for('static', filename='bg.png') }}');
+      --card-bg: #ffffff00;
+      --border: #000000;
+      --text: #111827;  
+      --subtext: #ffffff;
+      --primary: #252525;   /* ChatGPT green */
+      --primary-hover: #0e8f6e;
+      --secondary: #2564eb00; /* Gemini blue */
+      --error: #ef4444;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: system-ui, sans-serif;
+      background: var(--background-image);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    header {
+      background: var(--card-bg);
+      /* border-bottom: 1px solid var(--border); */
+      padding: 12px 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+    }
+
+    header h1 {
+      font-size: 24px;
+      font-weight: 800;
+      /* width: 100%; */
+      align-items: center;
+    }
+
+    .back-btn {
+      background: var(--secondary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 2px 8px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background 0.2s;
+      border:#000000 2px solid ; 
+    }
+
+    .back-btn:hover {
+      background: #1e4ed8;
+    }
+
+    .voice-container {
+      background-image: url(bg.png);
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      gap: 24px;
+    }
+
+    .status-text {
+      font-size: 20px;
+      color: var(--subtext);
+      text-align: center;
+    }
+
+    .status-text.listening { color: var(--primary); }
+    .status-text.processing { color: var(--secondary); }
+    .status-text.speaking { color: var(--primary-hover); }
+
+    .mic-container {
+      position: relative;
+    }
+
+    .mic-button {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      border: none;
+      background: var(--primary);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      transition: transform 0.2s, background 0.3s;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    }
+
+    .mic-button:hover {
+      transform: scale(1.05);
+      background: var(--primary-hover);
+    }
+
+    .mic-button.active {
+      background: var(--secondary);
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(37,99,235,0.4); }
+      70% { box-shadow: 0 0 0 25px rgba(37,99,235,0); }
+      100% { box-shadow: 0 0 0 0 rgba(37,99,235,0); }
+    }
+
+    .mic-icon {
+      width: 48px;
+      height: 48px;
+      fill: white;
+    }
+
+    .voice-transcript {
+      width: 100%;
+      max-width: 600px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      min-height: 80px;
+    }
+
+    .transcript-text {
+      font-size: 16px;
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+
+    .response-text {
+      font-size: 15px;
+      color: var(--primary);
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+
+    .error-message {
+      margin-top: 12px;
+      color: var(--error);
+      font-size: 14px;
+      text-align: center;
+    }
+
+    .controls {
+      margin-top: 16px;
+    }
+
+    .control-btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 8px;
+      background: red; 
+      color: white;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .control-btn:disabled {
+      background: #9ca3af;
+      cursor: not-allowed;
+      border: #000000 1px solid;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Nexora Voice</h1>
+    <button class="back-btn" onclick="goBack()">←</button>
+  </header>
+
+  <div class="voice-container">
+    <div class="status-text" id="statusText">Click the mic to start</div>
+
+    <div class="mic-container">
+      <button class="mic-button" id="micButton">
+        <svg class="mic-icon" viewBox="0 0 24 24">
+          <path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 
+                   3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 
+                   5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 
+                   6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="voice-transcript">
+      <div class="transcript-text" id="transcriptText"></div>
+      <div class="response-text" id="responseText" style="display:none"></div>
+    </div>
+
+    <div class="controls">
+      <button class="control-btn" id="stopBtn" disabled>Stop</button>
+    </div>
+
+    <div class="error-message" id="errorMessage" style="display:none"></div>
+  </div>
+
+<script>
+  let recognition;
+  let isListening = false;
+
+  const micButton = document.getElementById("micButton");
+  const statusText = document.getElementById("statusText");
+  const transcriptText = document.getElementById("transcriptText");
+  const responseText = document.getElementById("responseText");
+  const errorMessage = document.getElementById("errorMessage");
+  const stopBtn = document.getElementById("stopBtn");
+
+  function initSpeechRecognition() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      showError("Speech recognition not supported. Use Chrome/Edge.");
+      return;
+    }
+    recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.lang = "en-US";
+
+    recognition.onstart = () => {
+      isListening = true;
+      updateStatus("listening", "Listening...");
+      micButton.classList.add("active");
+      stopBtn.disabled = false;
+      hideError();
+    };
+
+    recognition.onresult = (event) => {
+      let finalTranscript = "";
+      let interimTranscript = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) finalTranscript += transcript;
+        else interimTranscript += transcript;
+      }
+      transcriptText.textContent = finalTranscript || interimTranscript;
+      if (finalTranscript) processVoiceInput(finalTranscript);
+    };
+
+    recognition.onerror = (event) => {
+      showError("Error: " + event.error);
+      stopListening();
+    };
+
+    recognition.onend = () => {
+      if (isListening) stopListening();
+    };
+  }
+
+  function startListening() {
+    if (recognition && !isListening) recognition.start();
+  }
+
+  function stopListening() {
+    isListening = false;
+    micButton.classList.remove("active");
+    stopBtn.disabled = true;
+    if (recognition) recognition.stop();
+    updateStatus("idle", "Click the mic to start");
+  }
+
+  async function processVoiceInput(transcript) {
+    updateStatus("processing", "Processing...");
+    try {
+      const res = await fetch("/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: transcript })
+      });
+      const data = await res.json();
+      responseText.textContent = data.response;
+      responseText.style.display = "block";
+      updateStatus("speaking", "Speaking...");
+
+      // TTS
+      const ttsRes = await fetch("/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: data.response })
+      });
+      const audioBlob = await ttsRes.blob();
+      const audioUrl = URL.createObjectURL(audioBlob);
+      const audio = new Audio(audioUrl);
+      audio.play();
+      audio.onended = () => {
+        updateStatus("idle", "Click the mic to start");
+        URL.revokeObjectURL(audioUrl);
+      };
+    } catch (err) {
+      showError("Processing error.");
+      updateStatus("idle", "Click the mic to start");
+    }
+  }
+
+  function updateStatus(state, text) {
+    statusText.textContent = text;
+    statusText.className = "status-text " + state;
+  }
+
+  function showError(msg) {
+    errorMessage.textContent = msg;
+    errorMessage.style.display = "block";
+  }
+
+  function hideError() {
+    errorMessage.style.display = "none";
+  }
+
+  function goBack() {
+    window.location.href = "./index";
+  }
+
+  micButton.addEventListener("click", () => {
+    if (isListening) stopListening(); else startListening();
+  });
+  stopBtn.addEventListener("click", stopListening);
+
+  window.onload = initSpeechRecognition;
+</script>
+</body>
+</html> 
+ -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nexora Voice Assistant</title>
+<style>
+  :root {
+    --bg-gradient: linear-gradient(135deg, #0b0c17, #1a1c2e);
+    --card-bg: rgba(40, 42, 60, 0.85);
+    --mic-bg: #1f2937;
+    --mic-hover: #374151;
+    --mic-active: #14b8a6;
+    --text-main: #e5e7eb;
+    --text-secondary: #94a3b8;
+    --primary-accent: #3b82f6;
+    --status-listening: #14b8a6;
+    --status-processing: #3b82f6;
+    --status-speaking: #facc15;
+    --error-color: #f87171;
+    --back-btn-bg: rgba(63, 63, 70, 0.6);
+    --back-btn-hover: #3b82f6;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', sans-serif; }
+
+  body {
+    background: var(--bg-gradient);
+    color: var(--text-main);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  header {
+    padding: 16px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+
+  header h1 {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .back-btn {
+    background: var(--back-btn-bg);
+    border: none;
+    padding: 6px 14px;
+    border-radius: 10px;
+    color: var(--text-main);
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.2s ease;
+  }
+
+  .back-btn:hover {
+    background: var(--back-btn-hover);
+    color: #fff;
+  }
+
+  .voice-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    gap: 32px;
+  }
+
+  .status-text {
+    font-size: 20px;
+    color: var(--text-secondary);
+    text-align: center;
+    transition: color 0.3s;
+  }
+
+  .status-text.listening { color: var(--status-listening); }
+  .status-text.processing { color: var(--status-processing); }
+  .status-text.speaking { color: var(--status-speaking); }
+
+  .mic-container {
+    position: relative;
+  }
+
+  .mic-button {
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    border: none;
+    background: var(--mic-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    box-shadow: 8px 8px 20px rgba(0,0,0,0.4),
+                -8px -8px 20px rgba(255,255,255,0.05);
+  }
+
+  .mic-button:hover { background: var(--mic-hover); transform: scale(1.05); }
+  .mic-button.active {
+    background: var(--mic-active);
+    animation: pulse 1.5s infinite;
+    box-shadow: 0 0 25px var(--mic-active), 0 0 50px var(--mic-active);
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.12); }
+  }
+
+  .mic-icon { width: 50px; height: 50px; fill: #fff; }
+
+  .voice-transcript {
+    width: 100%;
+    max-width: 650px;
+    background: var(--card-bg);
+    border-radius: 20px;
+    padding: 25px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 6px 25px rgba(0,0,0,0.3);
+    min-height: 100px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+  }
+
+  .transcript-text {
+    font-size: 16px;
+    color: var(--text-main);
+  }
+
+  .response-text {
+    font-size: 15px;
+    color: var(--primary-accent);
+    border-top: 1px solid rgba(255,255,255,0.1);
+    padding-top: 12px;
+  }
+
+  .error-message {
+    color: var(--error-color);
+    font-size: 14px;
+    text-align: center;
+    margin-top: 12px;
+  }
+
+  .controls { margin-top: 20px; }
+
+  .control-btn {
+    padding: 10px 20px;
+    border-radius: 12px;
+    border: none;
+    background: var(--primary-accent);
+    color: #fff;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+
+  .control-btn:hover:enabled { background: #2563eb; }
+  .control-btn:disabled {
+    background: #64748b;
+    cursor: not-allowed;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Nexora Voice</h1>
+  <button class="back-btn" onclick="goBack()">← Back</button>
+</header>
+
+<div class="voice-container">
+  <div class="status-text" id="statusText">Click the mic to start</div>
+
+  <div class="mic-container">
+    <button class="mic-button" id="micButton">
+      <svg class="mic-icon" viewBox="0 0 24 24">
+        <path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 
+                 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 
+                 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 
+                 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="voice-transcript">
+    <div class="transcript-text" id="transcriptText"></div>
+    <div class="response-text" id="responseText" style="display:none"></div>
+  </div>
+
+  <div class="controls">
+    <button class="control-btn" id="stopBtn" disabled>Stop</button>
+  </div>
+
+  <div class="error-message" id="errorMessage" style="display:none"></div>
+</div>
+
+<script>
+let recognition;
+let isListening = false;
+const micButton = document.getElementById("micButton");
+const statusText = document.getElementById("statusText");
+const transcriptText = document.getElementById("transcriptText");
+const responseText = document.getElementById("responseText");
+const errorMessage = document.getElementById("errorMessage");
+const stopBtn = document.getElementById("stopBtn");
+
+function initSpeechRecognition() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) { showError("Speech recognition not supported."); return; }
+  recognition = new SpeechRecognition();
+  recognition.continuous = false;
+  recognition.interimResults = true;
+  recognition.lang = "en-US";
+
+  recognition.onstart = () => {
+    isListening = true;
+    micButton.classList.add("active");
+    updateStatus("listening", "Listening...");
+    stopBtn.disabled = false;
+    hideError();
+  };
+
+  recognition.onresult = (event) => {
+    let finalTranscript = "";
+    let interimTranscript = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const transcript = event.results[i][0].transcript;
+      event.results[i].isFinal ? finalTranscript += transcript : interimTranscript += transcript;
+    }
+    transcriptText.textContent = finalTranscript || interimTranscript;
+    if(finalTranscript) processVoiceInput(finalTranscript);
+  };
+
+  recognition.onerror = (event) => { showError("Error: " + event.error); stopListening(); };
+  recognition.onend = () => { if(isListening) stopListening(); };
+}
+
+function startListening() { if(recognition && !isListening) recognition.start(); }
+function stopListening() {
+  isListening = false;
+  micButton.classList.remove("active");
+  stopBtn.disabled = true;
+  if(recognition) recognition.stop();
+  updateStatus("idle", "Click the mic to start");
+}
+
+async function processVoiceInput(transcript) {
+  updateStatus("processing", "Processing...");
+  try {
+    const res = await fetch("/query", {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({text: transcript})
+    });
+    const data = await res.json();
+    responseText.textContent = data.response;
+    responseText.style.display = "block";
+    updateStatus("speaking", "Speaking...");
+
+    const ttsRes = await fetch("/tts", {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({text: data.response})
+    });
+    const audioBlob = await ttsRes.blob();
+    const audioUrl = URL.createObjectURL(audioBlob);
+    const audio = new Audio(audioUrl);
+    audio.play();
+    audio.onended = ()=>{ updateStatus("idle","Click the mic to start"); URL.revokeObjectURL(audioUrl); };
+  } catch { showError("Processing error."); updateStatus("idle","Click the mic to start"); }
+}
+
+function updateStatus(state,text){ statusText.textContent=text; statusText.className="status-text "+state; }
+function showError(msg){ errorMessage.textContent=msg; errorMessage.style.display="block"; }
+function hideError(){ errorMessage.style.display="none"; }
+function goBack(){ window.location.href="/"; }
+
+micButton.addEventListener("click", ()=>{ isListening ? stopListening() : startListening(); });
+stopBtn.addEventListener("click", stopListening);
+window.onload = initSpeechRecognition;
+</script>
+</body>
+</html>
